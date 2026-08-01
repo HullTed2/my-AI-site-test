@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A simple responsive static site built with HTML, CSS, and JavaScript.">
+  <title>My Static Site</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="logo">MySite</a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Toggle navigation">
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+      </button>
+      <nav id="site-nav" class="site-nav">
+        <ul class="nav-list">
+          <li><a href="#hero">Home</a></li>
+          <li><a href="#about">About</a></li>
+          <li><a href="learning-plan.html">Learning Plan</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section id="hero" class="hero">
+      <div class="container hero-content">
+        <p class="hero-label">Welcome</p>
+        <h1>Build something simple and beautiful</h1>
+        <p class="hero-text">
+          A mobile-first static site you can deploy anywhere — from local preview to AWS and Cloudflare.
+        </p>
+        <a href="learning-plan.html" class="btn btn-primary">View learning plan</a>
+      </div>
+    </section>
+
+    <section id="about" class="about">
+      <div class="container">
+        <h2>About this site</h2>
+        <p>
+          This is a lightweight static website made with plain HTML, CSS, and JavaScript.
+          It uses a mobile-first approach, so the layout works well on small screens first
+          and scales up for tablets and desktops.
+        </p>
+        <div class="about-grid">
+          <article class="about-card">
+            <h3>Fast</h3>
+            <p>No build step required. Open the files locally or deploy as-is.</p>
+          </article>
+          <article class="about-card">
+            <h3>Responsive</h3>
+            <p>Layouts adapt smoothly from phone to wide desktop viewports.</p>
+          </article>
+          <article class="about-card">
+            <h3>Portable</h3>
+            <p>Works on any static host — S3, Cloudflare Pages, or your own server.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="footer" class="site-footer">
+    <div class="container footer-inner">
+      <p>&copy; <span id="year"></span> MySite. All rights reserved.</p>
+      <p class="footer-note">Built with HTML, CSS, and JavaScript.</p>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+name: Preview
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    environment: preview
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Preview placeholder
+        run: |
+          echo "Preview deploy would run here for PR #${{ github.event.pull_request.number }}"
+          echo "Site files are in src/"
+          ls -la src/
