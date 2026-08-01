@@ -1,0 +1,494 @@
+================================================================================
+5-DAY LEARNING PLAN
+Cursor + AI | Static Website | Terraform (AWS) | Cloudflare | GitHub Environments
+================================================================================
+
+WHAT YOU'LL HAVE BY DAY 5
+-------------------------
+- A static website in a GitHub repo
+- GitHub Environments: preview, staging, production (from Day 1)
+- Terraform managing AWS staging + production (S3, CloudFront, IAM OIDC)
+- Cloudflare Pages for PR preview deployments
+- GitHub Actions auto-deploy with review gates before production
+
+
+ARCHITECTURE OVERVIEW
+---------------------
+
+  [Your Machine]                    [GitHub]
+  Cursor + local site    -->    Repo: my-static-site
+  Terraform configs      -->    Environments: preview / staging / production
+                                GitHub Actions
+
+  GitHub Actions --> PR           --> Cloudflare Pages (preview URL on PR)
+  GitHub Actions --> staging      --> AWS S3 + CloudFront (staging)
+  GitHub Actions --> main         --> AWS + Cloudflare (production, requires approval)
+
+
+GITHUB ENVIRONMENTS (SET UP ON DAY 1)
+-------------------------------------
+
+Create three environments in: Repo -> Settings -> Environments
+
+  Environment   Purpose                  Protection rules
+  -----------   ----------------------   ---------------------------------
+  preview       PR deployments           None - fast feedback
+  staging       Pre-production test      Optional: require 1 reviewer
+  production    Live site                Require reviewer + wait timer (optional)
+
+Secrets per environment (not repo-wide):
+
+  Secret                        preview    staging    production
+  ----------------------------  ---------  ---------  ----------
+  AWS_ROLE_ARN                  stg role   stg role   prod role
+  S3_BUCKET                     stg bucket stg bucket prod bucket
+  CLOUDFRONT_DISTRIBUTION_ID    -          stg distro prod distro
+  CLOUDFLARE_API_TOKEN          shared     shared     shared
+  CLOUDFLARE_ACCOUNT_ID         shared     shared     shared
+
+Workflows reference environments like this:
+
+  jobs:
+    deploy:
+      environment: production   # or staging / preview
+
+This gives you review gates, environment-scoped secrets, and deployment history.
+
+
+REPO STRUCTURE (CREATE ON DAY 1)
+---------------------------------
+
+  my-static-site/
+  ├── .github/
+  │   └── workflows/
+  │       ├── preview.yml       # PR -> Cloudflare preview
+  │       ├── staging.yml       # push staging -> AWS staging
+  │       └── production.yml    # push main -> AWS + Cloudflare (with approval)
+  ├── infra/
+  │   └── terraform/
+  │       ├── modules/
+  │       │   └── static-site/  # S3, CloudFront, OAC, bucket policy
+  │       ├── environments/
+  │       │   ├── staging/
+  │       │   │   ├── main.tf
+  │       │   │   ├── variables.tf
+  │       │   │   └── terraform.tfvars
+  │       │   └── production/
+  │       │       ├── main.tf
+  │       │       ├── variables.tf
+  │       │       └── terraform.tfvars
+  │       └── bootstrap/        # S3 backend + DynamoDB lock (one-time)
+  ├── src/
+  │   ├── index.html
+  │   ├── css/
+  │   └── js/
+  ├── .gitignore
+  └── README.md
+
+
+================================================================================
+DAY 1 — CURSOR, SITE, GITHUB, ENVIRONMENTS (4-6 hours)
+================================================================================
+
+DELIVERABLE: Repo on GitHub with a working static site and all three environments
+             configured.
+
+MORNING (2-3 hrs)
+-----------------
+
+1. Cursor basics (45 min)
+   - Chat: plan the site structure
+   - Agent: scaffold index.html, css/style.css, js/main.js
+   - Run locally: python3 -m http.server 8000
+
+2. Git + GitHub (45 min)
+
+   git init
+   git add .
+   git commit -m "Initial static site"
+   gh repo create my-static-site --public --source=. --push
+
+3. GitHub Environments (30 min)
+   - Create preview, staging, production
+   - On production: enable Required reviewers (yourself or a teammate)
+   - Add placeholder secrets (real values come Days 3-4)
+
+AFTERNOON (2-3 hrs)
+-------------------
+
+4. First workflow - preview only (1 hr)
+
+   Ask Cursor:
+   "Create .github/workflows/preview.yml that runs on pull_request, uses
+   environment preview, and posts a comment when complete (placeholder deploy
+   step for now)."
+
+5. Branching practice (1 hr)
+
+   git checkout -b feature/hero
+   # edit site
+   git push -u origin feature/hero
+   gh pr create
+
+   Confirm the workflow runs and targets preview.
+
+6. Terraform folder skeleton (30 min)
+
+   Ask Cursor:
+   "Create infra/terraform/ with staging and production environment folders
+   and a reusable static-site module stub."
+
+DAY 1 CHECKPOINT
+----------------
+[ ] Site opens in browser
+[ ] Code on GitHub
+[ ] PR triggers workflow using preview environment
+
+
+================================================================================
+DAY 2 — TERRAFORM BOOTSTRAP + AWS STAGING (5-7 hours)
+================================================================================
+
+DELIVERABLE: Staging AWS infra managed by Terraform; GitHub OIDC can assume
+             an AWS role.
+
+MORNING — Terraform & AWS account setup (3 hrs)
+------------------------------------------------
+
+1. Install tools
+   - Terraform: https://developer.hashicorp.com/terraform/install
+   - AWS CLI: https://aws.amazon.com/cli/  ->  aws configure
+
+2. Bootstrap remote state (one-time, ~1 hr)
+
+   Ask Cursor:
+   "Create infra/terraform/bootstrap/ with S3 bucket for Terraform state and
+   DynamoDB table for locking."
+
+   cd infra/terraform/bootstrap
+   terraform init && terraform apply
+
+3. GitHub OIDC provider in AWS (1 hr)
+
+   Ask Cursor:
+   "Add Terraform for AWS IAM OIDC identity provider for GitHub Actions and
+   a role that trusts repo YOUR_USER/my-static-site for branch staging."
+
+   Key pieces:
+   - aws_iam_openid_connect_provider (GitHub)
+   - aws_iam_role with trust policy for token.actions.githubusercontent.com
+   - Policy: s3:PutObject, s3:DeleteObject, cloudfront:CreateInvalidation
+
+AFTERNOON — Staging static site module (2-4 hrs)
+--------------------------------------------------
+
+4. Build the static-site module
+
+   Ask Cursor:
+   "Create Terraform module: private S3 bucket, CloudFront with OAC, bucket
+   policy, default index/error for SPA optional."
+
+5. Apply staging
+
+   cd infra/terraform/environments/staging
+   terraform init
+   terraform plan
+   terraform apply
+
+6. Wire secrets to GitHub staging environment
+   - AWS_ROLE_ARN
+   - S3_BUCKET
+   - CLOUDFRONT_DISTRIBUTION_ID
+
+DAY 2 CHECKPOINT
+----------------
+[ ] terraform apply succeeds
+[ ] Staging S3 + CloudFront exist
+[ ] OIDC role ARN saved in GitHub staging secrets
+
+
+================================================================================
+DAY 3 — GITHUB ACTIONS -> AWS STAGING + PR PREVIEWS (5-6 hours)
+================================================================================
+
+DELIVERABLE: Push to staging deploys to AWS; PRs get Cloudflare preview URLs.
+
+MORNING — Staging deploy workflow (2-3 hrs)
+------------------------------------------
+
+1. Create .github/workflows/staging.yml
+
+   Ask Cursor:
+   "Workflow: on push to staging, use environment staging, OIDC to AWS, sync
+   src/ to S3, invalidate CloudFront."
+
+   Required permissions in workflow:
+
+   permissions:
+     id-token: write
+     contents: read
+
+2. Test the loop
+
+   git checkout -b staging
+   git push -u origin staging
+
+   Verify the site loads from CloudFront staging URL.
+
+AFTERNOON — Cloudflare Pages previews (2-3 hrs)
+------------------------------------------------
+
+3. Cloudflare setup
+   - Connect GitHub repo in Cloudflare Pages
+   - Or deploy via Actions with cloudflare/pages-action
+
+4. Update preview.yml
+   - PR opened/updated -> environment preview -> Cloudflare preview URL
+   - Action comments the URL on the PR
+
+5. Review workflow
+   - Open PR -> preview URL in comments
+   - Merge to staging -> AWS staging updates
+   - Review both before production
+
+DAY 3 CHECKPOINT
+----------------
+[ ] PR preview on Cloudflare
+[ ] Merge/push to staging updates AWS staging
+
+
+================================================================================
+DAY 4 — PRODUCTION TERRAFORM + PROTECTED DEPLOY (5-6 hours)
+================================================================================
+
+DELIVERABLE: Production infra via Terraform; deploy to production requires
+             GitHub approval.
+
+MORNING — Production Terraform (2-3 hrs)
+-----------------------------------------
+
+1. Copy staging -> production
+
+   cd infra/terraform/environments/production
+   terraform init && terraform apply
+
+   Use production/terraform.tfvars with prod bucket name, domain, etc.
+
+2. Separate IAM role for production
+   - Trust policy limited to main branch only
+   - Stricter S3/CloudFront permissions
+
+3. Add production secrets to GitHub production environment
+
+AFTERNOON — Production workflow with approval (2-3 hrs)
+--------------------------------------------------------
+
+4. Create .github/workflows/production.yml
+
+   on:
+     push:
+       branches: [main]
+
+   jobs:
+     deploy-aws:
+       environment: production   # triggers approval gate
+       ...
+     deploy-cloudflare:
+       environment: production
+       needs: deploy-aws
+       ...
+
+5. Branch protection on main
+   - Require PR before merge
+   - Require status checks (workflows pass)
+
+6. Full flow test
+
+   feature branch -> PR -> preview URL -> review
+   -> merge to staging -> AWS staging -> review
+   -> PR staging -> main -> approve production deploy -> live
+
+DAY 4 CHECKPOINT
+----------------
+[ ] Production deploy waits for approval in GitHub Environments
+[ ] Full promote path tested end-to-end
+
+
+================================================================================
+DAY 5 — POLISH, DOCS, AND CURSOR MASTERY (4-6 hours)
+================================================================================
+
+DELIVERABLE: Repeatable process documented; you're comfortable doing it alone.
+
+MORNING — Hardening (2-3 hrs)
+------------------------------
+
+1. .gitignore - node_modules, .terraform/, *.tfstate*, .env
+
+2. Terraform CI (optional but valuable)
+
+   Ask Cursor:
+   "Add workflow: on PR, run terraform fmt -check, terraform validate, and
+   terraform plan for staging/production."
+
+3. README - architecture diagram, how to deploy, how to review PRs
+
+4. Custom domain (if you have one)
+   - Cloudflare DNS -> Pages
+   - Route 53 or Cloudflare -> CloudFront (ACM cert in us-east-1)
+
+AFTERNOON — Cursor practice & retrospective (2-3 hrs)
+-----------------------------------------------------
+
+5. Solo exercise (no copy-paste prompts)
+   - Add a new section to the site via PR
+   - Run through preview -> staging -> production yourself
+
+6. Prompt patterns to keep using
+   - "Plan first, then implement"
+   - "Match existing Terraform module patterns"
+   - "Minimal diff only"
+   - "Explain the IAM trust policy"
+
+7. Write your runbook (1 page)
+   - How to open a PR
+   - Where preview URLs appear
+   - How to approve production
+   - How to run terraform plan locally
+
+DAY 5 CHECKPOINT
+----------------
+[ ] End-to-end deploy with review gates works
+[ ] README and runbook complete
+
+
+================================================================================
+DAILY TIME BUDGET
+================================================================================
+
+  Day   Hours   If short on time, skip
+  ---   -----   ------------------------------------------
+  1     4-6     Fancy site design - keep it simple
+  2     5-7     Don't skip OIDC - it's core
+  3     5-6     Manual Cloudflare UI connect instead of Actions
+  4     5-6     Dual deploy (AWS + CF prod) - pick one first
+  5     4-6     Custom domain - do later
+
+  Total: ~25-30 hours over 5 days (~5-6 hrs/day)
+
+
+================================================================================
+GIT WORKFLOW SUMMARY
+================================================================================
+
+  feature/*  --PR-->   preview (Cloudflare)          <- review in PR
+       |
+       +--merge-->  staging branch
+                         |
+                         +-->  staging env (AWS)    <- review staging URL
+                                   |
+                                   +--PR-->  main
+                                                |
+                                                +-->  production (approval)
+                                                     -> AWS + Cloudflare
+
+
+================================================================================
+TERRAFORM LEARNING FOCUS
+================================================================================
+
+  Day   Topic
+  ---   ----------------------------------------------------------
+  1     Folder layout, modules, .gitignore
+  2     Remote state, IAM OIDC, S3 + CloudFront module
+  3     Outputs -> GitHub secrets (manual or via CI)
+  4     Environment separation (staging vs prod directories)
+  5     terraform plan in CI, fmt/validate
+
+
+================================================================================
+CURSOR PROMPTS CHEAT SHEET
+================================================================================
+
+  Day 1: "Scaffold a responsive static site in src/ and a GitHub Actions
+         preview workflow using environment preview."
+
+  Day 2: "Create Terraform module for static site hosting: private S3,
+         CloudFront OAC, GitHub OIDC IAM role for branch staging."
+
+  Day 3: "GitHub Action: push to staging, OIDC auth, sync to S3, invalidate
+         CloudFront, environment staging."
+
+  Day 4: "Production workflow with environment protection, separate prod IAM
+         role trusting main branch only."
+
+  Day 5: "Add terraform plan workflow on PRs for infra/ changes."
+
+
+================================================================================
+EFFECTIVE AI PROMPTS (GENERAL)
+================================================================================
+
+  Bad                          Better
+  ---                          ------
+  "Make a website"             "Create a 3-section static landing page: hero,
+                               features grid, contact form. Use semantic HTML
+                               and mobile-first CSS."
+
+  "Fix it"                     "The nav menu overlaps on mobile under 768px.
+                               Fix the CSS without changing desktop layout."
+
+  "Deploy to AWS"              "Add a GitHub Action that syncs src/ to S3
+                               bucket X on push to main, using OIDC, environment
+                               production."
+
+  Rule of thumb: Be specific about files, constraints, and what "done" looks like.
+
+
+================================================================================
+FINAL SUCCESS CHECKLIST (DAY 5)
+================================================================================
+
+  [ ] Static site in GitHub
+  [ ] preview, staging, production environments with secrets
+  [ ] Terraform manages AWS staging + production
+  [ ] PR -> preview URL for review
+  [ ] Staging auto-deploys on push to staging branch
+  [ ] Production requires GitHub approval before deploy
+  [ ] You can explain OIDC, environments, and the Terraform module
+
+
+================================================================================
+COMMON PITFALLS TO AVOID
+================================================================================
+
+  1. Deploying before Git is set up - always commit first
+  2. Putting AWS keys in code - use GitHub Secrets and OIDC
+  3. Skipping PR previews - best way to review before production
+  4. Over-engineering - plain HTML/CSS is fine for your first site
+  5. Accepting all AI changes blindly - read diffs like a code review
+  6. Committing .terraform/ or .tfstate files - add to .gitignore
+
+
+================================================================================
+USEFUL LINKS
+================================================================================
+
+  Cursor:     https://cursor.com
+  GitHub:     https://github.com
+  Terraform:  https://developer.hashicorp.com/terraform/install
+  AWS CLI:    https://aws.amazon.com/cli/
+  Cloudflare: https://cloudflare.com
+
+
+================================================================================
+WHAT TO LEARN NEXT (AFTER DAY 5)
+================================================================================
+
+  - Astro or 11ty for larger static sites
+  - Terraform workspaces or Terragrunt for more environments
+  - Cloudflare Workers for edge logic
+  - Custom domains and ACM certificates
+  - Lighthouse / link checking in CI
+
+================================================================================
