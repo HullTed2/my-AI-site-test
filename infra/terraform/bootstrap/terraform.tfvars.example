@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars and customize before running terraform apply
+# cp terraform.tfvars.example terraform.tfvars
+
+aws_region        = "eu-west-2"
+state_bucket_name = "hullted2-my-ai-site-test-terraform-state"
+lock_table_name   = "my-ai-site-test-terraform-locks"
