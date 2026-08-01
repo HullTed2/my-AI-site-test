@@ -4,3 +4,6 @@ node_modules/
 .terraform/
 *.tfstate
 *.tfstate.*
+terraform.tfvars
+!terraform.tfvars.example
+!**/environments/**/terraform.tfvars
