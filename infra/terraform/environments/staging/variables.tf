@@ -4,6 +4,11 @@ variable "project_name" {
   default     = "my-ai-site-test"
 }
 
+variable "site_bucket_name" {
+  description = "Globally unique S3 bucket name for staging site files"
+  type        = string
+}
+
 variable "aws_region" {
   description = "AWS region"
   type        = string

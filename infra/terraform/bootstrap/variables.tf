@@ -1,3 +1,9 @@
+variable "project_name" {
+  description = "Short project name used in tags"
+  type        = string
+  default     = "my-ai-site-test"
+}
+
 variable "aws_region" {
   description = "AWS region for bootstrap resources"
   type        = string
