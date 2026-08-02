@@ -8,6 +8,11 @@ variable "environment" {
   type        = string
 }
 
+variable "site_bucket_name" {
+  description = "Globally unique S3 bucket name for website files"
+  type        = string
+}
+
 variable "github_repo" {
   description = "GitHub repo in org/name format for OIDC trust policy"
   type        = string

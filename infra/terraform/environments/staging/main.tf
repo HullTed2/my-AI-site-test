@@ -8,7 +8,7 @@ terraform {
     }
   }
 
-  # Uncomment after bootstrap apply (Day 2):
+  # Uncomment AFTER bootstrap apply (Part B below):
   # backend "s3" {
   #   bucket         = "hullted2-my-ai-site-test-terraform-state"
   #   key            = "staging/terraform.tfstate"
@@ -25,9 +25,10 @@ provider "aws" {
 module "static_site" {
   source = "../../modules/static-site"
 
-  project_name  = var.project_name
-  environment   = "staging"
-  github_repo   = var.github_repo
-  github_branch = "staging"
-  aws_region    = var.aws_region
+  project_name     = var.project_name
+  environment      = "staging"
+  site_bucket_name = var.site_bucket_name
+  github_repo      = var.github_repo
+  github_branch    = "staging"
+  aws_region       = var.aws_region
 }
