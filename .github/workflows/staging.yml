@@ -24,8 +24,12 @@ jobs:
           PAYLOAD=$(echo "$TOKEN" | cut -d. -f2)
           PADDING=$(( (4 - ${#PAYLOAD} % 4) % 4 ))
           PAYLOAD="${PAYLOAD}$(printf '%*s' $PADDING | tr ' ' '=')"
-          echo "OIDC claims:"
-          echo "$PAYLOAD" | tr '_-' '/+' | base64 -d | jq '{sub, aud, iss, repository, ref}'
+          CLAIMS=$(echo "$PAYLOAD" | tr '_-' '/+' | base64 -d)
+          echo "$CLAIMS" | jq '{sub, aud, iss, repository, ref, environment}'
+          echo "## OIDC Debug" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo "$CLAIMS" | jq '{sub, aud, iss, repository, ref, environment}' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
